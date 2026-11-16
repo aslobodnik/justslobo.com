@@ -606,7 +606,7 @@
     var band = new SkyBand(cv, ov, { plate: v[0], masks: v[1], cloud: v[2] }, SCENE);
     function draw() {
       var dark = root.dataset.theme ? root.dataset.theme === "dark" : system.matches;
-      band.render(new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.5 });
+      band.render(new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.3 });
     }
     draw();
     img.replaceWith(wrap);
