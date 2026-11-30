@@ -406,6 +406,15 @@
     object-position: 50% 40%;
     outline: 1px solid var(--plate-outline);
   }
+  .plate .sky .sky-sw {
+    @apply absolute inset-0 pointer-events-none;
+    outline: none;
+  }
+  .plate .sky .sky-fl {
+    @apply absolute inset-0 pointer-events-none;
+    outline: none;
+    mix-blend-mode: screen;
+  }
   .plate .sky .sky-ov {
     @apply absolute inset-0 pointer-events-none;
     outline: none;

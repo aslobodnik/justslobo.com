@@ -522,38 +522,145 @@
       this.glow(sp.x, sp.y, SUN_R * 0.85, SUN_R * lerp(5.5, 3.6, low), lerp(0.5, 0.32, low), 1);
     }
 
-    // the machines and the city at night: lit windows are hard squares, glass glows soft
+    // the machines and the city at night. Windows and tube glass live on the flicker canvas;
+    // the meter glass glows steady here, in warm incandescent light.
     var lights = 1 - smooth(-7, -1, s);
+    this.lights = lights;
     if (lights > 0.01) {
-      var t4 = ctxOf(this.t2), k, w, gg;
-      t4.fillStyle = "rgba(255,250,226,0.95)";
-      for (k = 0; k < sc.windows.length; k++) { w = sc.windows[k]; t4.fillRect(Math.round(w[0]) - 1, Math.round(w[1]) - 1, 3, 3); }
-      for (k = 0; k < sc.tubes.length; k++) {
-        w = sc.tubes[k];
-        gg = t4.createRadialGradient(w[0], w[1], 0, w[0], w[1], 9);
-        gg.addColorStop(0, "rgba(255,246,214,0.7)"); gg.addColorStop(0.3, "rgba(255,246,214,0.28)"); gg.addColorStop(1, "rgba(255,246,214,0)");
-        t4.fillStyle = gg; t4.fillRect(w[0] - 9, w[1] - 9, 18, 18);
-      }
+      var t4 = ctxOf(this.t2), gg;
       var mg = sc.moonGauge.c, mr = sc.moonGauge.r + 3;
       gg = t4.createRadialGradient(mg[0], mg[1], 0, mg[0], mg[1], mr);
-      gg.addColorStop(0, "rgba(255,248,222,0.3)"); gg.addColorStop(1, "rgba(255,248,222,0)");
+      gg.addColorStop(0, "rgba(255,220,168,0.32)"); gg.addColorStop(1, "rgba(255,220,168,0)");
       t4.fillStyle = gg; t4.fillRect(mg[0] - mr, mg[1] - mr, mr * 2, mr * 2);
       var dl = dc.c;
       gg = t4.createRadialGradient(dl[0], dl[1] + 4, 0, dl[0], dl[1] + 4, dc.r + 4);
-      gg.addColorStop(0, "rgba(255,248,222,0.32)"); gg.addColorStop(0.7, "rgba(255,248,222,0.18)"); gg.addColorStop(1, "rgba(255,248,222,0)");
+      gg.addColorStop(0, "rgba(255,220,168,0.34)"); gg.addColorStop(0.7, "rgba(255,214,160,0.18)"); gg.addColorStop(1, "rgba(255,214,160,0)");
       t4.fillStyle = gg; t4.fillRect(dl[0] - 30, dl[1] - 30, 60, 64);
       this.composite(this.t2, "screen", lights);
     }
+    if (this.flicker) this.flicker.frame(performance.now());
     // beacons: redraw the overlay only when the light level moves a step
     var lv = Math.round(lights * 20) / 20;
     if (lv !== this.ovLevel) {
       this.ovLevel = lv;
       var bo = ctxOf(this.ov);
       for (var b = 0; lv > 0 && b < sc.beacons.length; b++) {
-        bo.fillStyle = "rgba(255,250,230," + lv * (b ? 0.8 : 1) + ")";
+        bo.fillStyle = "rgba(255,232,190," + lv * (b ? 0.8 : 1) + ")";
         bo.fillRect(Math.round(sc.beacons[b][0]) - 1, Math.round(sc.beacons[b][1]) - 1, 3, 3);
       }
     }
+  };
+
+  // Flicker: tube filaments and distant windows, on their own canvas so the sky is never redrawn.
+  // Tubes: a slow breathing drift plus rare brief sags, like a filament on uneven mains.
+  // Windows: steady, with a faint shimmer through the night air and a rare light going out and back.
+  function Flicker(canvas, scene, band) {
+    this.c = canvas; canvas.width = W; canvas.height = H; this.x = canvas.getContext("2d");
+    this.scene = scene; this.band = band;
+    var g = mk(), gx = g.getContext("2d"), R = 11; g.width = g.height = R * 2;
+    var gr = gx.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, "rgba(255,196,120,0.8)"); gr.addColorStop(0.3, "rgba(255,176,96,0.32)"); gr.addColorStop(1, "rgba(255,160,80,0)");
+    gx.fillStyle = gr; gx.fillRect(0, 0, R * 2, R * 2);
+    this.sprite = g; this.R = R;
+    this.tubes = scene.tubes.map(function () { return { ph: Math.random() * 1000, sag: 0, sagUntil: 0, sagDepth: 0 }; });
+    // each window its own bulb: warm whites to deep amber, a little brighter or dimmer
+    var warm = ["255,214,150", "255,200,128", "255,226,176", "255,188,112", "250,218,165"];
+    // the two near trunks in front of the big dome (canvas px); windows behind them stay hidden,
+    // and no glow spills onto the bark
+    this.trunks = [[1513, 160, 15, 30], [1554, 160, 18, 30]];
+    var trunks = this.trunks;
+    this.winPos = scene.windows.filter(function (w) {
+      return !trunks.some(function (t) { return w[0] >= t[0] && w[0] <= t[0] + t[2]; });
+    });
+    this.wins = this.winPos.map(function () {
+      return { ph: Math.random() * 1000, off: false, until: 0, rgb: warm[Math.floor(Math.random() * warm.length)], base: 0.75 + Math.random() * 0.25 };
+    });
+    // soft halo so a lit window bleeds into the dome around it
+    var h = mk(), hx = h.getContext("2d"), HR = 5; h.width = h.height = HR * 2;
+    var hg = hx.createRadialGradient(HR, HR, 0, HR, HR, HR);
+    hg.addColorStop(0, "rgba(255,190,110,0.55)"); hg.addColorStop(0.5, "rgba(255,170,90,0.18)"); hg.addColorStop(1, "rgba(255,160,80,0)");
+    hx.fillStyle = hg; hx.fillRect(0, 0, HR * 2, HR * 2);
+    this.halo = h; this.HR = HR;
+    this.last = 0;
+  }
+  Flicker.prototype.frame = function (now) {
+    var lights = this.band.lights || 0, x = this.x, i, t, w, a;
+    x.clearRect(0, 0, W, H);
+    if (lights < 0.01) return;
+    var sec = now / 1000;
+    x.save(); x.beginPath(); x.rect(0, 0, W, H);
+    for (i = 0; i < this.trunks.length; i++) x.rect.apply(x, this.trunks[i]);
+    x.clip("evenodd");
+    for (i = 0; i < this.wins.length; i++) {
+      t = this.wins[i]; w = this.winPos[i];
+      if (now > t.until) {
+        // roughly one window in the city changes every ~40 s; an off window comes back in 5-25 s
+        if (t.off) { t.off = false; t.until = now + 20000 + Math.random() * 60000; }
+        else if (Math.random() < 0.0004) { t.off = true; t.until = now + 5000 + Math.random() * 20000; }
+      }
+      if (t.off) continue;
+      a = t.base * (0.88 + 0.12 * Math.sin(sec * 1.7 + t.ph) * Math.sin(sec * 0.43 + t.ph * 2));
+      x.globalAlpha = lights * a;
+      x.drawImage(this.halo, w[0] - this.HR, w[1] - this.HR);
+      x.fillStyle = "rgb(" + t.rgb + ")";
+      x.fillRect(Math.round(w[0]) - 1, Math.round(w[1]) - 1, 3, 3);
+    }
+    x.restore();
+    for (i = 0; i < this.tubes.length; i++) {
+      t = this.tubes[i]; w = this.scene.tubes[i];
+      if (now > t.sagUntil && Math.random() < 0.004) { t.sagUntil = now + 60 + Math.random() * 140; t.sagDepth = 0.25 + Math.random() * 0.35; }
+      var sag = now < t.sagUntil ? t.sagDepth : 0;
+      a = 0.86 + 0.08 * Math.sin(sec * 2.3 + t.ph) + 0.05 * Math.sin(sec * 7.1 + t.ph * 3) + (Math.random() - 0.5) * 0.04 - sag;
+      x.globalAlpha = Math.max(0, lights * a);
+      x.drawImage(this.sprite, w[0] - this.R, w[1] - this.R);
+    }
+    x.globalAlpha = 1;
+  };
+
+  // Sway: the painted trees bend a hair in the wind. Each tree strip is copied from the finished
+  // frame in thin bands, each band nudged sideways more the higher it sits (zero at the ridge), so
+  // the trunk roots stay put and the crowns move. Edges feather into the untouched frame.
+  // Strips were picked from the sky mask; the city spires (x 1370-1492) are left out on purpose.
+  var SWAY_STRIPS = [[0, 118], [120, 224], [324, 347], [358, 473], [662, 716], [1494, 1600]];
+  var SWAY_PX = 2.2, BAND = 2, FEATHER = 6;
+  function Sway(canvas, src, scene, band) {
+    this.c = canvas; canvas.width = W; canvas.height = H; this.x = canvas.getContext("2d");
+    this.src = src; this.band = band;
+    this.strips = SWAY_STRIPS.map(function (s, i) {
+      var x0 = s[0], x1 = Math.min(W, s[1]), mid = (x0 + x1) / 2;
+      var yr = Math.floor(band.ridgeAt(mid)) - 2;
+      // alpha mask: solid inside, ramps at the left and right edges
+      var mc = mk(), mx = mc.getContext("2d"), g = mx.createLinearGradient(x0, 0, x1, 0), w = x1 - x0, f = Math.min(0.45, FEATHER / w);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(f, "rgba(0,0,0,1)"); g.addColorStop(1 - f, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      if (x0 === 0) g = "#000";            // the band's own edges need no feather
+      mx.fillStyle = g; mx.fillRect(x0, 0, w, yr);
+      return { x0: x0, x1: x1, yr: yr, mask: mc, ph: i * 1.9 + Math.random() };
+    });
+  }
+  Sway.prototype.frame = function (now) {
+    var x = this.x, t = now / 1000, i, k, st, y, d, u;
+    x.clearRect(0, 0, W, H);
+    // slow gusts over a steady breeze; every tree on its own phase
+    var gust = 0.65 + 0.35 * Math.sin(t * 2 * Math.PI / 23);
+    for (i = 0; i < this.strips.length; i++) {
+      st = this.strips[i];
+      var wind = gust * (0.6 * Math.sin(t * 2 * Math.PI / 6.3 + st.ph) + 0.3 * Math.sin(t * 2 * Math.PI / 2.9 + 1.7 * st.ph) + 0.1 * Math.sin(t * 2 * Math.PI / 1.3 + 2.3 * st.ph));
+      for (y = 0; y < st.yr; y += BAND) {
+        u = (st.yr - y) / st.yr;
+        d = SWAY_PX * Math.pow(u, 1.6) * wind;
+        k = Math.min(BAND, st.yr - y);
+        x.drawImage(this.src, st.x0, y, st.x1 - st.x0, k, st.x0 + d, y, st.x1 - st.x0, k);
+      }
+    }
+    x.globalCompositeOperation = "destination-in";
+    // one pass keeps only the strips, feathered; outside them the overlay is empty
+    x.drawImage(this.maskAll || (this.maskAll = this.buildMask()), 0, 0);
+    x.globalCompositeOperation = "source-over";
+  };
+  Sway.prototype.buildMask = function () {
+    var m = mk(), mx = m.getContext("2d");
+    for (var i = 0; i < this.strips.length; i++) mx.drawImage(this.strips[i].mask, 0, 0);
+    return m;
   };
 
   // moon-phase gauge: lit on the right while waxing, on the left while waning, as seen from New York
@@ -581,14 +688,27 @@
   var plate = img.complete && img.naturalWidth ? Promise.resolve(img) : new Promise(function (ok, bad) { img.addEventListener("load", function () { ok(img); }); img.addEventListener("error", bad); });
   Promise.all([plate, load(dir + "masks.webp"), load(dir + "cloud.webp")]).then(function (v) {
     var root = document.documentElement, system = matchMedia("(prefers-color-scheme: dark)");
-    var wrap = document.createElement("div"), cv = document.createElement("canvas"), ov = document.createElement("canvas");
-    wrap.className = "sky"; ov.className = "sky-ov";
-    cv.setAttribute("aria-hidden", "true"); ov.setAttribute("aria-hidden", "true");
-    wrap.appendChild(cv); wrap.appendChild(ov);
+    var wrap = document.createElement("div"), cv = document.createElement("canvas"), sw = document.createElement("canvas"), fl = document.createElement("canvas"), ov = document.createElement("canvas");
+    wrap.className = "sky"; ov.className = "sky-ov"; fl.className = "sky-fl"; sw.className = "sky-sw";
+    [cv, sw, fl, ov].forEach(function (c) { c.setAttribute("aria-hidden", "true"); });
+    wrap.appendChild(cv); wrap.appendChild(sw); wrap.appendChild(fl); wrap.appendChild(ov);
     var band = new SkyBand(cv, ov, { plate: v[0], masks: v[1], cloud: v[2] }, SCENE);
+    band.flicker = new Flicker(fl, SCENE, band);
+    var sway = new Sway(sw, cv, SCENE, band), swayLast = 0;
+    // preview only: ?sky=2026-11-29T23:30 pins the clock
+    var pin = new URLSearchParams(location.search).get("sky"), pinned = pin && !isNaN(Date.parse(pin)) ? new Date(pin) : null;
+    var still = matchMedia("(prefers-reduced-motion: reduce)");
+    (function loop(now) {
+      // ~20 fps, only while lights are on and the tab is visible
+      if (!document.hidden && !still.matches) {
+        if (band.lights > 0.01 && now - band.flicker.last > 50) { band.flicker.last = now; band.flicker.frame(now); }
+        if (now - swayLast > 33) { swayLast = now; sway.frame(now); }
+      }
+      requestAnimationFrame(loop);
+    })(0);
     function draw() {
       var dark = root.dataset.theme ? root.dataset.theme === "dark" : system.matches;
-      band.render(new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.3 });
+      band.render(pinned || new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.3 });
     }
     draw();
     img.replaceWith(wrap);
