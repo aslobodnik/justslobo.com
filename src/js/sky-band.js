@@ -273,9 +273,7 @@
 /* sky-band: the home band shows the real sky over New York right now.
  * The view faces south: east on the left, west on the right.
  * Sun, moon (with phase), the brightest stars and planets sit where they really are.
- * The meter on the machine reads the season: left needle = today's daylight,
- * centre needle = minutes gained or lost since yesterday (upright at the solstices,
- * leans right while the days grow). The small gauge above it shows the moon's phase.
+ * The meter on the machine and the small gauge above it show the moon's phase.
  * A tick on the ridge marks the winter-solstice sunset; the equinox sun sets behind the tall spire.
  * Needs astro.js (above). Falls back to the plain image if anything fails.
  */
@@ -443,13 +441,9 @@
     var sp = this.place(s, sun.az), sunUp = smooth(-0.6, 2.5, s);
     this.tableShadow(sp.x, s, 0.9 * sunUp);
 
-    // the meter reads the season, needles clipped to its glass
-    var len = A.dayLengthMinutes(date, LAT, LON), prev = A.dayLengthMinutes(new Date(date.getTime() - 864e5), LAT, LON);
+    // the meter's glass is the moon tonight, in its real phase
     var dc = sc.dial;
-    m.save(); m.beginPath(); m.arc(dc.c[0], dc.c[1], dc.r - 1, 0, Math.PI * 2); m.clip();
-    this.needle(dc.pivots[0], lerp(6, 52, clamp((len - 555) / (906 - 555), 0, 1)), dc.len);
-    this.needle([798, 348], 26 * clamp((len - prev) / 2.75, -1, 1), 30);
-    m.restore();
+    this.moonGauge({ c: dc.c, r: dc.r - 1 }, ph);
     this.moonGauge(sc.moonGauge, ph);
     // the solstice tick: sunsets drift right of it from late December on
     var sol = this.solstice(date);
@@ -576,18 +570,6 @@
     m.closePath(); m.fill();
     m.strokeStyle = "rgba(22,42,34,0.6)"; m.lineWidth = 0.9;
     m.beginPath(); m.arc(0, 0, R + 0.5, 0, Math.PI * 2); m.stroke();
-    m.restore();
-  };
-
-  // one meter needle; angle in degrees from upright, positive leans right
-  SkyBand.prototype.needle = function (p, deg, len) {
-    var m = this.ctx, a = deg * D2R, x2 = p[0] + Math.sin(a) * len, y2 = p[1] - Math.cos(a) * len;
-    m.save(); m.lineCap = "round";
-    m.strokeStyle = "rgba(20,40,32,0.25)"; m.lineWidth = 2.2;
-    m.beginPath(); m.moveTo(p[0] + 0.8, p[1] + 0.6); m.lineTo(x2 + 0.8, y2 + 0.6); m.stroke();
-    m.strokeStyle = "rgb(34,52,44)"; m.lineWidth = 1.1;
-    m.beginPath(); m.moveTo(p[0], p[1]); m.lineTo(x2, y2); m.stroke();
-    m.fillStyle = "rgb(34,52,44)"; m.beginPath(); m.arc(p[0], p[1], 1.6, 0, Math.PI * 2); m.fill();
     m.restore();
   };
 
