@@ -31,7 +31,6 @@ image: /img/og/home.jpg
   <li class="project-row">
     <span class="rn">{{ forloop.index | roman }}.</span>
     <a class="project-link" href="{{ project.url }}" target="_blank" rel="noopener noreferrer">{{ project.title }}</a>
-    <span class="project-meta">{% if project.essay %}<a class="project-essay" href="{{ project.essay }}" target="_blank" rel="noopener noreferrer">Essay</a>{% endif %}</span>
     <p class="project-desc">{{ project.description }}</p>
   </li>
   {% endfor %}

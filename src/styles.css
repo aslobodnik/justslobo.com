@@ -290,7 +290,7 @@
     @apply italic font-medium text-accent;
   }
 
-  /* Project lists: the row links to the project; the essay link sits above it */
+  /* Project lists: the row links to the project */
   /* rows run 12px past the column; padding keeps text on the column edge */
   .project-row {
     @apply relative grid items-baseline gap-x-2 py-3.5 -mx-3 px-3 border-b border-dotted;
@@ -320,10 +320,6 @@
   .project-meta {
     @apply font-mono text-xs text-warmgray/60;
   }
-  .project-essay {
-    @apply relative z-10 label hover:text-warmgray;
-  }
-
   /* Essay list: table of contents with dotted leaders; date drops below on phones */
   .essay-row {
     @apply grid items-baseline gap-x-2 py-2.5 -mx-3 px-3 border-b border-dotted sm:flex sm:gap-2 sm:border-b-0;
