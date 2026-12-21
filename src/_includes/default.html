@@ -31,6 +31,24 @@
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
+    <script>
+      // the hatched rule leans right while New York's days grow and left while they shrink, upright at the solstices.
+      // the lean is how much today's daylight changed; the square root makes the first days after the turn show
+      (function () {
+        var R = Math.PI / 180, noon = Math.floor(Date.now() / 864e5 - 0.21) + 0.71 - 10957.5; // in days from J2000
+        function daylight(n) { // minutes
+          var g = (357.53 + 0.9856 * n) * R, lon = (280.46 + 0.98565 * n + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
+          var dec = Math.asin(0.3978 * Math.sin(lon));
+          return 458.4 * Math.acos((-0.01454 - 0.6523 * Math.sin(dec)) / (0.758 * Math.cos(dec)));
+        }
+        var rate = (daylight(noon + 1) - daylight(noon - 1)) / 5.5; // about 1 at the equinox
+        if (Math.abs(rate) < 0.015) rate = 0;
+        var dx = 4 * Math.tan(45 * R * Math.sign(rate) * Math.sqrt(Math.min(1, Math.abs(rate)))), lines = "";
+        for (var x = -7.5; x < 15; x += 5) lines += "<path d='M" + (x - dx) + " 8L" + (x + dx) + " 0'/>";
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='5' height='8'><g stroke='#000' stroke-width='.7'>" + lines + "</g></svg>";
+        document.documentElement.style.setProperty("--hatch", 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+      })();
+    </script>
     <script src="https://analytics.ahrefs.com/analytics.js" data-key="0ui1HqtBuviWSt3DzPaHWg" async></script>
   </head>
   <body

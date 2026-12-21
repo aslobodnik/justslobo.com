@@ -434,10 +434,16 @@
   .plate-sm img {
     @apply w-11 h-11 outline-none;
   }
+  /* the hatch is a mask, so one shape takes each theme's line color; default.html leans it with the season */
   .hatch-rule {
-    @apply h-2 border-y;
+    @apply relative h-2 border-y;
     border-color: var(--line);
-    background: var(--hatch) repeat-x;
+  }
+  .hatch-rule::before {
+    @apply absolute inset-0;
+    content: "";
+    background: var(--line);
+    mask: var(--hatch) repeat-x;
   }
 
   /* Roman numerals, italic, in the margin of every list */

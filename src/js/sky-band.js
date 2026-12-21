@@ -274,7 +274,7 @@
  * The view faces south: east on the left, west on the right.
  * Sun, moon (with phase), the brightest stars and planets sit where they really are.
  * The meter on the machine and the small gauge above it show the moon's phase.
- * A tick on the ridge marks the winter-solstice sunset; the equinox sun sets behind the tall spire.
+ * Through golden hour the sun turns from white to gold to red. The equinox sun sets behind the tall spire.
  * Needs astro.js (above). Falls back to the plain image if anything fails.
  */
 (function () {
@@ -290,12 +290,20 @@
   var LIFT = 30, TAU = 5, K = 1.21, Q = 1.0;
   var TOP = SUN_R + 3, TOP_S = 16;
   var CAM_F = 900, CAM_CX = 800, CAM_YH = 185;   // the camera that "took" the painting
-  var INK = "rgb(19,65,44)";
   var D2R = Math.PI / 180;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  // the sun's color by altitude: white by day, gold through golden hour (the last 6 degrees), red as it
+  // sets, and the same back at sunrise. Below the horizon the glow it leaves eases back to pale.
+  var PALE = [250, 248, 236];
+  var SUN_COLOR = [[-6, PALE], [-0.8, [214, 70, 46]], [1.2, [238, 116, 50]], [3, [255, 184, 76]], [4.6, [254, 221, 156]], [6, PALE]];
+  function sunColor(alt) {
+    var i = 1; while (i < SUN_COLOR.length - 1 && alt > SUN_COLOR[i][0]) i++;
+    var a = SUN_COLOR[i - 1], b = SUN_COLOR[i], t = clamp((alt - a[0]) / (b[0] - a[0]), 0, 1);
+    return a[1].map(function (v, k) { return Math.round(lerp(v, b[1][k], t)); }).join(",");
+  }
   function mk() { var c = document.createElement("canvas"); c.width = W; c.height = H; return c; }
   function ctxOf(c) { var x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, W, H); return x; }
 
@@ -368,11 +376,11 @@
     this.composite(this.t1, "multiply", 1);
   };
 
-  SkyBand.prototype.glow = function (x, y, r0, r1, a, sy) {
-    var t = ctxOf(this.t2);
+  SkyBand.prototype.glow = function (x, y, r0, r1, a, sy, rgb) {
+    var c = "rgba(" + (rgb || PALE) + ",", t = ctxOf(this.t2);
     t.translate(x, y); t.scale(1, sy || 1);
     var g = t.createRadialGradient(0, 0, r0, 0, 0, r1);
-    g.addColorStop(0, "rgba(250,248,236," + a + ")"); g.addColorStop(0.35, "rgba(250,248,236," + a * 0.35 + ")"); g.addColorStop(1, "rgba(250,248,236,0)");
+    g.addColorStop(0, c + a + ")"); g.addColorStop(0.35, c + a * 0.35 + ")"); g.addColorStop(1, c + "0)");
     t.fillStyle = g; t.beginPath(); t.arc(0, 0, r1, 0, Math.PI * 2); t.fill();
     t.setTransform(1, 0, 0, 1, 0, 0);
     this.skyOnly(this.t2);
@@ -380,9 +388,9 @@
   };
 
   // disc body (sun or moon) with the art's cloud streaks passing in front
-  SkyBand.prototype.disc = function (drawShape, alpha, op) {
+  SkyBand.prototype.disc = function (drawShape, alpha, op, rgb) {
     var t = ctxOf(this.t1);
-    t.fillStyle = "rgb(247,245,236)"; drawShape(t); t.fill();
+    t.fillStyle = "rgb(" + (rgb || "247,245,236") + ")"; drawShape(t); t.fill();
     t.globalCompositeOperation = "multiply"; t.drawImage(this.cloud, 0, 0);
     t.globalCompositeOperation = "destination-in"; drawShape(t); t.fill();
     this.skyOnly(this.t1);
@@ -390,11 +398,11 @@
   };
 
   // sun or moon glitter on the river, straight below it
-  SkyBand.prototype.glint = function (x, a) {
+  SkyBand.prototype.glint = function (x, a, rgb) {
     if (a < 0.01 || x < -160 || x > W + 160) return;
-    var t = ctxOf(this.t2), g = t.createLinearGradient(x - 150, 0, x + 150, 0);
-    g.addColorStop(0, "rgba(255,253,240,0)"); g.addColorStop(0.38, "rgba(255,253,240," + a * 0.35 + ")");
-    g.addColorStop(0.5, "rgba(255,253,240," + a + ")"); g.addColorStop(0.62, "rgba(255,253,240," + a * 0.35 + ")"); g.addColorStop(1, "rgba(255,253,240,0)");
+    var c = "rgba(" + (rgb || "255,253,240") + ",", t = ctxOf(this.t2), g = t.createLinearGradient(x - 150, 0, x + 150, 0);
+    g.addColorStop(0, c + "0)"); g.addColorStop(0.38, c + a * 0.35 + ")");
+    g.addColorStop(0.5, c + a + ")"); g.addColorStop(0.62, c + a * 0.35 + ")"); g.addColorStop(1, c + "0)");
     t.fillStyle = g; t.fillRect(x - 150, 195, 300, 115);
     t.globalCompositeOperation = "destination-in"; t.drawImage(this.water, 0, 0);
     this.composite(this.t2, "screen", 1);
@@ -415,18 +423,6 @@
     this.composite(this.t1, "multiply", a);
   };
 
-  // where the sun goes down on the winter solstice, standing on the real skyline
-  SkyBand.prototype.solstice = function (date) {
-    var A = window.Astro, y = date.getUTCFullYear();
-    if (this._solY !== y) {
-      var set = A.sunTimes(new Date(Date.UTC(y, 11, 21, 17)), LAT, LON).sunset;
-      this._solX = Math.round((A.sun(set, LAT, LON).az - AZ0) / (AZ1 - AZ0) * W); this._solY = y;
-      var d = readback(this.sky).data, x = clamp(this._solX, 0, W - 1); this._solRidge = H;
-      for (var r = 0; r < H; r++) if (d[(r * W + x) * 4 + 3] < 128) { this._solRidge = r; break; }
-    }
-    return [this._solX, this._solRidge];
-  };
-
   SkyBand.prototype.render = function (date, o) {
     o = o || {};
     var A = window.Astro, m = this.ctx, sc = this.scene;
@@ -438,16 +434,13 @@
     m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.globalCompositeOperation = "source-over";
     m.clearRect(0, 0, W, H);
     m.drawImage(this.plate, 0, 0, W, H);
-    var sp = this.place(s, sun.az), sunUp = smooth(-0.6, 2.5, s);
+    var sp = this.place(s, sun.az), sunUp = smooth(-0.6, 2.5, s), hue = sunColor(s);
     this.tableShadow(sp.x, s, 0.9 * sunUp);
 
     // the meter's glass is the moon tonight, in its real phase
     var dc = sc.dial;
     this.moonGauge({ c: dc.c, r: dc.r - 1 }, ph);
     this.moonGauge(sc.moonGauge, ph);
-    // the solstice tick: sunsets drift right of it from late December on
-    var sol = this.solstice(date);
-    m.fillStyle = INK; m.fillRect(sol[0] - 1, sol[1] - 7, 2, 8);
 
     // how much daylight reaches the scene
     var day = smooth(-11, 3, s);
@@ -459,7 +452,7 @@
     // twilight glow on the horizon where the sun went down (or will come up)
     if (s > -15 && s < 10) {
       var g = Math.exp(-Math.pow((s + 1.5) / 5.5, 2));
-      if (g > 0.01) this.glow(sp.x, this.ridgeAt(clamp(sp.x, 0, W)) + 10, 0, 520, 0.42 * g, 0.42);
+      if (g > 0.01) this.glow(sp.x, this.ridgeAt(clamp(sp.x, 0, W)) + 10, 0, 520, 0.42 * g, 0.42, hue);
     }
     // the city's light dome: the sky never gets truly dark over New York
     if (day < 1) {
@@ -469,7 +462,7 @@
     }
 
     // glitter on the river under the sun, or under the moon at night
-    this.glint(sp.x, 0.5 * sunUp * (1 - smooth(12, 40, s)));
+    this.glint(sp.x, 0.5 * sunUp * (1 - smooth(12, 40, s)), hue);
     var mp = this.place(moon.alt, moon.az);
     this.glint(mp.x, 0.3 * f * (1 - day) * smooth(-1, 3, moon.alt) * (1 - smooth(25, 50, moon.alt)));
 
@@ -518,8 +511,8 @@
     // sun
     if (s > -3) {
       var low = smooth(0, 8, s);
-      this.disc(function (c) { c.beginPath(); c.arc(sp.x, sp.y, SUN_R, 0, Math.PI * 2); }, lerp(0.9, 0.98, low));
-      this.glow(sp.x, sp.y, SUN_R * 0.85, SUN_R * lerp(5.5, 3.6, low), lerp(0.5, 0.32, low), 1);
+      this.disc(function (c) { c.beginPath(); c.arc(sp.x, sp.y, SUN_R, 0, Math.PI * 2); }, lerp(0.9, 0.98, low), null, hue);
+      this.glow(sp.x, sp.y, SUN_R * 0.85, SUN_R * lerp(5.5, 3.6, low), lerp(0.5, 0.32, low), 1, hue);
     }
 
     // the machines and the city at night. Windows and tube glass live on the flicker canvas;
