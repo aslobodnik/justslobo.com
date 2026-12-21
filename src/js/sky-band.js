@@ -714,17 +714,17 @@
     if (system.addEventListener) system.addEventListener("change", draw);
 
     // click the machine and it plays a year: the clock runs to the nearest golden hour, the next 365 days pass
-    // in ten seconds, each 25 minutes before its own sunset, then it runs back to now. A second click ends it early.
-    var btn = document.createElement("button"), DAY = 864e5, YEAR = 10000, playing = false, began, run;
+    // in a few seconds, each 25 minutes before its own sunset, then it runs back to now. A second click ends it early.
+    var btn = document.createElement("button"), DAY = 864e5, YEAR = 4500, playing = false, began, run;
     btn.type = "button"; btn.className = "sky-play"; btn.setAttribute("aria-label", "Play the year");
     wrap.appendChild(btn);
     btn.addEventListener("click", function () {
       if (playing) { began = Math.min(began, performance.now() - run - YEAR); return; }
-      var t0 = +(pinned || new Date()), i = -1, step = still.matches ? 30 : 1;   // reduced motion: one still a month
+      var t0 = +(pinned || new Date()), i = -1, step = still.matches ? 92 : 1;   // reduced motion: one still a season
       function golden(k) { return +window.Astro.sunTimes(new Date(t0 + k * DAY), LAT, LON).sunset - 25 * 6e4; }
       while (Math.abs(golden(i + 1) - t0) < Math.abs(golden(i) - t0)) i++;
       var near = golden(i);
-      run = still.matches ? 0 : 600 + 1400 * Math.abs(near - t0) / DAY;
+      run = still.matches ? 0 : 300 + 600 * Math.abs(near - t0) / DAY;
       began = performance.now(); playing = true;
       (function tick(now) {
         var ms = Math.max(0, now - began), y = ms - run, t;
