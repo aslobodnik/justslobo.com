@@ -589,7 +589,10 @@
   /* Footer easter egg */
   .easter-egg {
     @apply opacity-0 hover:opacity-100 cursor-default;
-    transition: opacity 1500ms ease-in-out;
+    transition: opacity 300ms ease-in-out;
+  }
+  .easter-egg:hover {
+    transition-delay: 300ms;
   }
 
   /* Book virtues tooltip */
