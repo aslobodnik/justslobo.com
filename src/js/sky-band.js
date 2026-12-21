@@ -275,6 +275,7 @@
  * Sun, moon (with phase), the brightest stars and planets sit where they really are.
  * The meter on the machine and the small gauge above it show the moon's phase.
  * Through golden hour the sun turns from white to gold to red. The equinox sun sets behind the tall spire.
+ * Click the machine and it plays a year.
  * Needs astro.js (above). Falls back to the plain image if anything fails.
  */
 (function () {
@@ -699,9 +700,11 @@
       }
       requestAnimationFrame(loop);
     })(0);
+    var shown = null;                    // the moment on screen while the year plays
     function draw() {
       var dark = root.dataset.theme ? root.dataset.theme === "dark" : system.matches;
-      band.render(pinned || new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.3 });
+      band.render(shown || pinned || new Date(), { dim: dark ? 0.7 : 1, nightDepth: dark ? 0.36 : 0.3 });
+      if (!still.matches) sway.frame(performance.now());   // the trees carry a copy of the sky, so keep it current
     }
     draw();
     img.replaceWith(wrap);
@@ -709,5 +712,31 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) draw(); });
     new MutationObserver(draw).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     if (system.addEventListener) system.addEventListener("change", draw);
+
+    // click the machine and it plays a year: the clock runs to the nearest golden hour, the next 365 days pass
+    // in ten seconds, each 25 minutes before its own sunset, then it runs back to now. A second click ends it early.
+    var btn = document.createElement("button"), DAY = 864e5, YEAR = 10000, playing = false, began, run;
+    btn.type = "button"; btn.className = "sky-play"; btn.setAttribute("aria-label", "Play the year");
+    wrap.appendChild(btn);
+    btn.addEventListener("click", function () {
+      if (playing) { began = Math.min(began, performance.now() - run - YEAR); return; }
+      var t0 = +(pinned || new Date()), i = -1, step = still.matches ? 30 : 1;   // reduced motion: one still a month
+      function golden(k) { return +window.Astro.sunTimes(new Date(t0 + k * DAY), LAT, LON).sunset - 25 * 6e4; }
+      while (Math.abs(golden(i + 1) - t0) < Math.abs(golden(i) - t0)) i++;
+      var near = golden(i);
+      run = still.matches ? 0 : 600 + 1400 * Math.abs(near - t0) / DAY;
+      began = performance.now(); playing = true;
+      (function tick(now) {
+        var ms = Math.max(0, now - began), y = ms - run, t;
+        if (y < 0) t = lerp(t0, near, smooth(0, run, ms));
+        else if (y < YEAR) t = golden(i + Math.floor(y / YEAR * 365 / step) * step);
+        else if (y < YEAR + run) t = lerp(near, t0, smooth(YEAR, YEAR + run, y));
+        else playing = false;
+        shown = playing ? new Date(t) : null;
+        draw();
+        if (window.leanRule) window.leanRule(+(shown || new Date()));
+        if (playing) requestAnimationFrame(tick);
+      })(began);
+    });
   }).catch(function () { /* keep the plain image */ });
 })();

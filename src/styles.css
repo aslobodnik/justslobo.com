@@ -420,6 +420,15 @@
     outline: none;
     animation: beacon 2.6s infinite;
   }
+  /* the machine: click it to play a year */
+  .plate .sky .sky-play {
+    @apply absolute cursor-pointer;
+    left: 32%;
+    top: 55%;
+    width: 37%;
+    height: 41%;
+    -webkit-tap-highlight-color: transparent;
+  }
   @keyframes beacon {
     0% { opacity: 0; }
     17% { opacity: 1; }
